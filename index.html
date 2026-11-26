@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOPHIA | Biblioteca preuniversitaria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <nav class="izq">
+    <a href="#biblioteca">Biblioteca</a>
+    <a href="#nosotros">Nosotros</a>
+  </nav>
+  <a class="logo" href="#">SOPHIA</a>
+  <div class="der"><a class="btn oscuro" href="#biblioteca">Explorar</a></div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <div class="tabs" id="tabs-area" role="group" aria-label="Filtrar por área"></div>
+    <h1>Todo el material para tu examen de admisión</h1>
+    <p class="lead">Libros, separatas y exámenes de las áreas I, II, III y IV, listos para descargar.</p>
+    <label class="busca">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="buscar" type="search" placeholder="Busca un tema o título" aria-label="Buscar materiales">
+    </label>
+    <div class="frecuentes"><span>Búsquedas frecuentes</span><div id="frecuentes"></div></div>
+  </div>
+</section>
+
+<main id="biblioteca">
+  <div class="barra">
+    <div class="selects">
+      <select id="orden" aria-label="Ordenar materiales">
+        <option value="orig">Como en la lista</option>
+        <option value="az">Título A–Z</option>
+        <option value="za">Título Z–A</option>
+      </select>
+      <select id="tipo" aria-label="Filtrar por tipo"></select>
+    </div>
+    <p id="conteo" aria-live="polite"></p>
+  </div>
+  <div id="lista" class="grid"></div>
+</main>
+
+<section id="nosotros" class="nosotros">
+  <h2>Sobre SOPHIA</h2>
+  <p>SOPHIA es un espacio educativo creado para ayudar a estudiantes preuniversitarios a acceder a libros, separatas y exámenes de admisión.</p>
+</section>
+
+<footer>© 2026 SOPHIA - Plataforma Preuniversitaria</footer>
+
+<script src="materiales.js"></script>
+<script>
+// Edita estas palabras para cambiar las "Búsquedas frecuentes"
+const FRECUENTES = ["examen de admisión", "separata", "libro"];
+
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const estado = { area: "Todas", tipo: "", orden: "orig", q: "" };
+const lista = document.getElementById("lista");
+const conteo = document.getElementById("conteo");
+const buscar = document.getElementById("buscar");
+const unicos = k => [...new Set(MATERIALES.map(m => m[k]))];
+// Ordena las áreas por su número romano: I, II, III, IV...
+const romano = s => {
+  const r = (s.match(/\b[IVXLC]+$/) || [""])[0];
+  const v = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+  let n = 0;
+  for (let i = 0; i < r.length; i++) n += v[r[i]] < (v[r[i + 1]] || 0) ? -v[r[i]] : v[r[i]];
+  return n;
+};
+const areas = unicos("curso").sort((a, b) => romano(a) - romano(b) || a.localeCompare(b, "es"));
+
+function pestanas() {
+  const cont = document.getElementById("tabs-area");
+  cont.innerHTML = "";
+  ["Todas", ...areas].forEach(v => {
+    const b = document.createElement("button");
+    b.className = "tab";
+    b.textContent = v;
+    b.setAttribute("aria-pressed", estado.area === v);
+    b.onclick = () => { estado.area = v; pestanas(); mostrar(); };
+    cont.appendChild(b);
+  });
+}
+
+function frecuentes() {
+  const cont = document.getElementById("frecuentes");
+  FRECUENTES.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "frec";
+    b.textContent = t;
+    b.onclick = () => { buscar.value = t; estado.q = t; mostrar(); document.getElementById("biblioteca").scrollIntoView(); };
+    cont.appendChild(b);
+  });
+}
+
+function mostrar() {
+  const q = norm(estado.q);
+  let r = MATERIALES.filter(m =>
+    (estado.area === "Todas" || m.curso === estado.area) &&
+    (!estado.tipo || m.tipo === estado.tipo) &&
+    norm(m.titulo + " " + m.descripcion + " " + m.curso + " " + m.tipo).includes(q)
+  );
+  if (estado.orden !== "orig") {
+    r = [...r].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+    if (estado.orden === "za") r.reverse();
+  }
+  conteo.textContent = r.length + (r.length === 1 ? " material" : " materiales");
+  lista.innerHTML = r.length ? "" : '<p class="vacio">No encontramos materiales con esa búsqueda. Prueba con otra palabra o quita los filtros.</p>';
+  r.forEach(m => {
+    const d = document.createElement("article");
+    d.className = "tarjeta";
+    d.innerHTML = '<div class="portada g' + (areas.indexOf(m.curso) % 4) + '"><span class="pill"></span><strong class="area"></strong></div>' +
+      '<div class="info"><h3></h3><p></p></div>';
+    d.querySelector(".pill").textContent = m.tipo;
+    d.querySelector(".area").textContent = m.curso;
+    d.querySelector("h3").textContent = m.titulo;
+    d.querySelector("p").textContent = m.descripcion;
+    const a = document.createElement("a");
+    if (m.archivo) {
+      a.className = "btn oscuro";
+      a.href = m.archivo;
+      a.textContent = "Descargar";
+      a.setAttribute("download", "");
+    } else {
+      a.className = "btn off";
+      a.textContent = "Próximamente";
+      a.setAttribute("aria-disabled", "true");
+    }
+    d.querySelector(".info").appendChild(a);
+    lista.appendChild(d);
+  });
+}
+
+const selTipo = document.getElementById("tipo");
+selTipo.innerHTML = '<option value="">Todos los tipos</option>' + unicos("tipo").map(t => '<option></option>').join("");
+[...selTipo.options].slice(1).forEach((o, i) => { o.value = o.textContent = unicos("tipo")[i]; });
+selTipo.onchange = e => { estado.tipo = e.target.value; mostrar(); };
+document.getElementById("orden").onchange = e => { estado.orden = e.target.value; mostrar(); };
+buscar.oninput = e => { estado.q = e.target.value; mostrar(); };
+pestanas();
+frecuentes();
+mostrar();
+</script>
+</body>
+</html>
